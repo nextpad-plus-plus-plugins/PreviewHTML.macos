@@ -49,9 +49,27 @@ static WKWebView *findWebView(void) {
     return nil;
 }
 
+static void dumpMenus(FILE *log) {
+    for (NSMenuItem *top in NSApp.mainMenu.itemArray) {
+        fprintf(log, "  top:'%s' sub:'%s' items:%ld\n", top.title.UTF8String,
+                top.submenu ? top.submenu.title.UTF8String : "(none)",
+                top.submenu ? (long)top.submenu.itemArray.count : -1L);
+        if (top.submenu && ([top.title isEqualToString:@"Plugins"] ||
+                            [top.submenu.title isEqualToString:@"Plugins"])) {
+            for (NSMenuItem *p in top.submenu.itemArray)
+                fprintf(log, "    plug:'%s' sub:'%s' items:%ld\n", p.title.UTF8String,
+                        p.submenu ? p.submenu.title.UTF8String : "(none)",
+                        p.submenu ? (long)p.submenu.itemArray.count : -1L);
+        }
+    }
+    fflush(log);
+}
+
 static BOOL clickPluginMenu(NSString *pluginName, NSString *itemTitle) {
     for (NSMenuItem *top in NSApp.mainMenu.itemArray) {
-        if (![top.title isEqualToString:@"Plugins"]) continue;
+        // Host quirk: top-level items are titled "NSMenuItem"; the real
+        // name is on the submenu.
+        if (!top.submenu || ![top.submenu.title isEqualToString:@"Plugins"]) continue;
         for (NSMenuItem *p in top.submenu.itemArray) {
             if (![p.title isEqualToString:pluginName]) continue;
             for (NSMenuItem *cmd in p.submenu.itemArray)
@@ -96,6 +114,7 @@ static void runStep(int step) {
         break;
     }
     case 1: {
+        dumpMenus(g_log);
         P(clickPluginMenu(@"Preview HTML", @"Preview HTML"),
           "menu item 'Preview HTML' found and invoked");
         next(2, 2.0);
